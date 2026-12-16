@@ -9,6 +9,7 @@ on:
 
 jobs: 
   lint-frontend:
+    name: Frontend linting
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,5 +90,56 @@ jobs:
         run: go test -v ./...
         env:
           MONGODB_TEST_URI: mongodb://localhost:27017/?directConnection=true
-  # build-push
+  
+  build-push:
+    name: Build & Push
+    needs: [lint-frontend, test-frontend, test-backend]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - app: backend
+            context: BACKEND
+          - app: frontend
+            context: FRONTEND
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}-${{ matrix.app }}
+          tags: |
+            type=raw,value=dev,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_API_URL=${{ github.ref_type == 'tag' && 'https://wot-api.oroitzlagoramos.com' || 'http://localhost:8080' }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
   # notify

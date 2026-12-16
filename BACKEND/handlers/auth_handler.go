@@ -76,7 +76,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	}
 
 	// Validate password
-	if len(req.Password) < 8 {
+	if len(req.Password) < 3 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "password must be at least 8 characters"})
 		return
 	}

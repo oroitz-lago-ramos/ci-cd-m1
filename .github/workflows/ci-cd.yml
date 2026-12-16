@@ -66,7 +66,28 @@ jobs:
           go-version-file: BACKEND/go.mod
           cache-dependency-path: BACKEND/go.sum
       
+      - name: Start MongoDB (replica set)
+        run: docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+
+      - name: Initialize replica set
+        run: |
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "db.adminCommand('ping')" && break
+            sleep 1
+          done
+          docker exec mongo mongosh --quiet --eval "rs.initiate()"
+      
+      - name: Wait for primary
+        run: |
+          for i in $(seq 1 30); do
+            [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && exit 0
+            sleep 1
+          done
+          echo "MongoDB never became primary" && exit 1
+      
       - name: Run tests
         run: go test -v ./...
+        env:
+          MONGODB_TEST_URI: mongodb://localhost:27017/?directConnection=true
   # build-push
   # notify

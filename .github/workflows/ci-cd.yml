@@ -151,7 +151,7 @@ jobs:
       - name: Send message
         env:
           WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
-          STATUS: ${{ contains(needs.*.result, 'failure') && 'FAILED ❌' || contains(needs.*.result, 'cancelled') && 'CANCELLED ⚠️' || 'SUCCESS ✅' }}
+          STATUS: ${{ contains(needs.*.result, 'failure') && 'FAILED' || contains(needs.*.result, 'cancelled') && 'CANCELLED' || 'SUCCESS' }}
           LINT: ${{ needs.lint-frontend.result }}
           TEST_FRONT: ${{ needs.test-frontend.result }}
           TEST_BACK: ${{ needs.test-backend.result }}

@@ -142,4 +142,25 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-  # notify
+  notify:
+    name: Notify through Google Chat
+    needs: [lint-frontend, test-frontend, test-backend, build-push]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send message
+        env:
+          WEBHOOK: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+          STATUS: ${{ contains(needs.*.result, 'failure') && 'FAILED ❌' || contains(needs.*.result, 'cancelled') && 'CANCELLED ⚠️' || 'SUCCESS ✅' }}
+          LINT: ${{ needs.lint-frontend.result }}
+          TEST_FRONT: ${{ needs.test-frontend.result }}
+          TEST_BACK: ${{ needs.test-backend.result }}
+          BUILD: ${{ needs.build-push.result }}
+          COMMIT_MSG: ${{ github.event.head_commit.message || github.event.pull_request.title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TEXT=$(printf '*CI/CD %s* on %s\nRef: %s, by %s\nCommit %s: %s\n\nLint: %s\nFrontend tests: %s\nBackend tests: %s\nBuild & Push: %s\n\nLogs: %s' \
+            "$STATUS" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$GITHUB_ACTOR" "${GITHUB_SHA:0:7}" "$COMMIT_MSG" \
+            "$LINT" "$TEST_FRONT" "$TEST_BACK" "$BUILD" "$RUN_URL")
+          jq -n --arg text "$TEXT" '{text: $text}' \
+            | curl -sS --fail -X POST -H 'Content-Type: application/json; charset=UTF-8' -d @- "$WEBHOOK"
